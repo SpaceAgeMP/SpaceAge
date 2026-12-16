@@ -1,19 +1,16 @@
 --glualint:ignore-file
 E2Lib.RegisterExtension("sa_tts", false)
 
-local TTS_MAX_LENGTH = 256
-
 local function doTTS(target, filter, text)
-	if text:len() > TTS_MAX_LENGTH then
-		error("TTS is limited to 256 characters!", 2)
+	if text:len() > SA.API.TTS_MAX_LENGTH then
+		error("TTS is limited to " .. SA.API.TTS_MAX_LENGTH .. " characters!", 2)
 		return
 	end
 
-	http.Post("https://spaceage-tts.doridian.net/mp3", { q = text }, function (body, length, headers, code)
-		if code ~= 200 then
+	SA.API.GenerateTTS(text, function(url)
+		if not url or (filter and not IsValid(filter)) then
 			return
 		end
-		local url = body
 
 		net.Start("SA_TTS_PlayURL")
 			net.WriteString(url)

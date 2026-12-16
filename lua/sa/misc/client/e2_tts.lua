@@ -24,7 +24,7 @@ local function PlayTTS()
 		pos = net.ReadVector()
 	end
 
-	if pos:DistToSqr(LocalPlayer():GetPos()) > MAX_TTS_DIST then
+	if pos and pos:DistToSqr(LocalPlayer():GetPos()) > MAX_TTS_DIST then
 		return
 	end
 
