@@ -195,6 +195,31 @@ setRequestParams = function(request)
 	end
 end
 
+-- Sends a request right away, bypassing the queue, without retries
+local function sendDirectRequest(httprequest, options, callback)
+	httprequest.headers = SA.API.GetHTTPHeaders(options.noauth)
+	httprequest.timeout = httpTimeout
+
+	httprequest.failure = function(err)
+		print("Request ", httprequest.url, httprequest.method, " failed with error ", err)
+		if callback then
+			callback(nil, 599)
+		end
+	end
+
+	httprequest.success = function(code, body, _headers)
+		if not callback then
+			return
+		end
+		if body then
+			body = util.JSONToTable(body)
+		end
+		callback(body, code)
+	end
+
+	HTTP(httprequest)
+end
+
 function SA.API.Request(url, method, reqBody, options, callback)
 	if not options then
 		options = {}
@@ -206,6 +231,10 @@ function SA.API.Request(url, method, reqBody, options, callback)
 		type = "application/json",
 		body = reqBody and util.TableToJSON(reqBody) or nil
 	}
+
+	if options.direct then
+		return sendDirectRequest(httprequest, options, callback)
+	end
 
 	local request = {
 		http = httprequest,
@@ -260,6 +289,7 @@ end
 
 local OPTIONS_NOAUTH = { noauth = true }
 local OPTIONS_ONESHOT = { oneshot = true }
+local OPTIONS_DIRECT = { direct = true }
 
 -- Basic LIST calls (scoreboard style)
 function SA.API.ListPlayers(callback)
@@ -329,6 +359,21 @@ end
 if SERVER then
 	function SA.API.GetServerToken()
 		return apiConfig.serverToken
+	end
+
+	-- TTS functions
+	SA.API.TTS_MAX_LENGTH = 256
+
+	-- Renders text to speech, callback receives the MP3 URL or nil on failure
+	function SA.API.GenerateTTS(text, callback)
+		-- Not queued, so TTS spam can not hold up other API requests
+		return SA.API.Post("/tts", { text = text }, function(data, code)
+			if code ~= 200 or not data or not data.file then
+				callback(nil)
+				return
+			end
+			callback(apiConfig.url .. "/tts/" .. data.file)
+		end, OPTIONS_DIRECT)
 	end
 
 	local function SA_API_MakePlayerJWT(ply, callback)
